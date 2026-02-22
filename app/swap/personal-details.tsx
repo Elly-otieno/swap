@@ -74,8 +74,8 @@ export default function PersonalDetailsForm() {
   const handleContinue = async () => {
     const isValid = validateForm();
     if (isValid) {
-      setLoading(true);
       try {
+        setLoading(true);
         const result = await sendPrimaryDetails(
           sessionId as string,
           fullName,
@@ -84,7 +84,10 @@ export default function PersonalDetailsForm() {
         );
 
         if (result.passed) {
-          router.push("/swap/face-scan");
+          router.push({
+            pathname: "/swap/face-scan",
+            params: { sessionId: JSON.stringify(result.session_id) },
+          });
         } else {
           setModalVisible(true);
         }

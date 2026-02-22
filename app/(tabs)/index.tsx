@@ -13,7 +13,7 @@ const services = [
     title: "SIM Swap",
     description: "Replace your SIM instantly",
     icon: "sim-card",
-    href: "/swap",
+    href: "/swap/id-scan",
     isNew: true,
   },
   { title: "Bundles", description: "Buy data & minutes", icon: "inventory-2" },

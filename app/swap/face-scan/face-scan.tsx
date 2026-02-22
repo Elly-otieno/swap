@@ -1,251 +1,421 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, Pressable, Animated } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ActivityIndicator,
+  Animated,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import CustomModal from "@/components/CustomModal";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import { MaterialIcons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
-// 1. Import CameraView and the permission hook
-import { CameraView, useCameraPermissions, Camera } from "expo-camera";
-import * as FaceDetector from "expo-face-detector";
-
-const SCAN_STEPS = [
-  "Center your face",
-  "Turn slightly Left",
-  "Turn slightly Right",
-  "Hold still for capture",
-];
-
-const CameraBridge = (CameraView || Camera) as any;
-
-const StatusItem = ({ label, active }: { label: string; active: boolean }) => (
-  <View style={styles.statusItem}>
-    <MaterialIcons
-      name={active ? "check-circle" : "radio-button-unchecked"}
-      size={16}
-      color={active ? colors.primary : "#aaa"}
-    />
-    <Text style={[styles.statusLabel, { color: active ? "white" : "#aaa" }]}>
-      {label}
-    </Text>
-  </View>
-);
+import * as ImageManipulator from "expo-image-manipulator";
+import { sendFaceScan } from "@/api/userService";
 
 export default function FaceScanScreen() {
   const router = useRouter();
-
-  // 2. Use the modern hook for permissions
+  const cameraRef = useRef<any>(null);
   const [permission, requestPermission] = useCameraPermissions();
 
-  const [instructionIndex, setInstructionIndex] = useState(0);
-  const [faceDetected, setFaceDetected] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [instruction, setInstruction] = useState(
+    "Center your face in the oval",
+  );
+
+  const blinkAnim = useRef(new Animated.Value(0)).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    if (!permission?.granted) {
-      requestPermission();
-    }
-  }, [permission]);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [erroModalVisible, setErrorModalVisible] = useState(false);
 
-  const onFacesDetected = (result: any) => {
-    const faces = result.faces;
-    if (faces && faces.length > 0) {
-      const face = faces[0];
-      setFaceDetected(true);
+  const { sessionId } = useLocalSearchParams();
 
-      // Face detector yaw logic
-      const yaw = face.yawAngle ?? face.yaw;
-      if (instructionIndex === 0 && Math.abs(yaw) < 10) advanceStep();
-      else if (instructionIndex === 1 && yaw > 18) advanceStep();
-      else if (instructionIndex === 2 && yaw < -18) advanceStep();
-    } else {
-      setFaceDetected(false);
-    }
-  };
-
-  const advanceStep = () => {
-    if (instructionIndex < SCAN_STEPS.length - 1) {
-      setInstructionIndex((prev) => prev + 1);
-      setProgress((prev) => (instructionIndex + 1) * 33.3);
-    } else if (progress < 100) {
-      setProgress(100);
-      setTimeout(() => router.replace("/swap/confirmation"), 1500);
-    }
-  };
-
-  useEffect(() => {
-    Animated.timing(progressAnim, {
-      toValue: progress,
-      duration: 500,
-      useNativeDriver: false,
-    }).start();
-  }, [progress]);
-
-  // Handle loading/denied states
   if (!permission) return <View style={styles.container} />;
   if (!permission.granted) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.title}>Camera access denied</Text>
-        <Pressable onPress={requestPermission} style={{ marginTop: 20 }}>
-          <Text style={{ color: colors.primary }}>Grant Permission</Text>
+      <View style={styles.center}>
+        <View style={styles.permissionIconCircle}>
+          <MaterialIcons name="videocam" size={40} color={colors.primary} />
+        </View>
+        <Text style={styles.permissionTitle}>Security Scan Required</Text>
+        <Text style={styles.permissionText}>
+          To complete your SIM swap, we need to record a short 10-second video
+          to verify your identity.
+        </Text>
+        <Pressable onPress={requestPermission} style={styles.grantButton}>
+          <Text style={styles.grantButtonText}>Grant Permission</Text>
         </Pressable>
       </View>
     );
   }
 
+  const startLivenessScan = async () => {
+    if (!cameraRef.current || isRecording) return;
+
+    try {
+      setIsRecording(true);
+
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(blinkAnim, {
+            toValue: 1,
+            duration: 500,
+            useNativeDriver: true,
+          }),
+          Animated.timing(blinkAnim, {
+            toValue: 0,
+            duration: 500,
+            useNativeDriver: true,
+          }),
+        ]),
+      ).start();
+
+      Animated.timing(progressAnim, {
+        toValue: 1,
+        duration: 3000,
+        useNativeDriver: false,
+      }).start();
+
+      setTimeout(async () => {
+        if (cameraRef.current) {
+          setInstruction("HOLD STILL...");
+
+          const photo = await cameraRef.current.takePictureAsync({
+            quality: 0.7,
+            skipProcessing: false,
+          });
+
+          //Resize image to speed up upload
+          const resized = await ImageManipulator.manipulateAsync(
+            photo.uri,
+            [{ resize: { width: 800 } }],
+            { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
+          );
+
+          handleUpload(resized.uri);
+        }
+      }, 2000);
+    } catch (error) {
+      console.error("Capture Error:", error);
+      resetUI();
+    }
+  };
+
+  const handleClose = () => {
+    setModalVisible(false);
+    setTimeout(() => {
+      router.replace("/");
+    }, 100);
+  };
+
+  const handleUpload = async (imageUri: string) => {
+    setIsRecording(false);
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("face_image", {
+        uri: imageUri,
+        name: "face_verify.jpg",
+        type: "image/jpeg",
+      } as any);
+
+      if (sessionId) {
+        const safeSessionId = Array.isArray(sessionId)
+          ? sessionId[0]
+          : sessionId;
+        formData.append("session_id", safeSessionId);
+      }
+
+      const data = await sendFaceScan(formData);
+      console.log("[DATA...]", data);
+
+      if (data.passed) {
+        router.push({
+          pathname: "/swap/id-scan",
+          params: {sessionId: JSON.stringify(data.session_id)}
+        })
+      } else if (data.locked) {
+        setModalVisible(true);
+      } else {
+        setErrorModalVisible(true);
+        console.log(data.message || "Verification failed.");
+        resetUI();
+      }
+    } catch (error) {
+      setErrorModalVisible(true);
+      console.log("Error uploading scan");
+      console.error("[CATCH ERROR]..", error);
+      resetUI();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetUI = () => {
+    setIsRecording(false);
+    setInstruction("Center your face in the oval");
+    progressAnim.setValue(0);
+    blinkAnim.setValue(0);
+  };
+
   return (
-    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
-          <MaterialIcons name="close" size={28} color="white" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Biometric Scan</Text>
-        <View style={{ width: 28 }} />
+    <SafeAreaView style={styles.container}>
+      <CameraView
+        ref={cameraRef}
+        style={StyleSheet.absoluteFill}
+        facing="front"
+        mode="picture"
+      />
+
+      <View style={styles.viewfinderContainer} pointerEvents="none">
+        <View style={styles.ovalBoundary} />
       </View>
 
-      <Text style={styles.title}>{SCAN_STEPS[instructionIndex]}</Text>
-
-      <View style={styles.cameraContainer}>
-        <View style={styles.viewfinder}>
-          {/* 3. Use CameraView (as a valid JSX component) */}
-          <CameraBridge
-            style={StyleSheet.absoluteFill}
-            facing="front"
-            // We use the prop names the FaceDetector expects
-            onFacesDetected={onFacesDetected}
-            faceDetectorSettings={{
-              mode: FaceDetector.FaceDetectorMode.fast,
-              detectLandmarks: FaceDetector.FaceDetectorLandmarks.none,
-              runClassifications: FaceDetector.FaceDetectorClassifications.none,
-              minDetectionInterval: 150,
-              tracking: true,
-            }}
-          />
-          <View style={styles.innerFrame}>
-            {!faceDetected && (
-              <MaterialIcons
-                name="face"
-                size={80}
-                color="rgba(255,255,255,0.2)"
-              />
-            )}
-          </View>
+      {isRecording && (
+        <View style={styles.recordingStatus}>
+          <Animated.View style={[styles.redDot, { opacity: blinkAnim }]} />
+          <Text style={styles.recordingText}>SECURE RECORDING</Text>
         </View>
+      )}
 
-        <View style={styles.floatingCard}>
-          <StatusItem label="Face detected" active={faceDetected} />
-          <StatusItem
-            label="Motion verified"
-            active={progress > instructionIndex * 30}
-          />
-        </View>
+      {/* Dynamic Instruction */}
+      <View style={styles.instructionBox}>
+        <Text style={styles.instructionText}>{instruction}</Text>
       </View>
 
-      <View style={styles.bottomSheet}>
-        <View style={styles.verifyingRow}>
-          <MaterialIcons
-            name="sync"
-            size={20}
-            color={colors.primary}
-            style={{ marginRight: 8 }}
-          />
-          <Text style={styles.verifyingText}>Verifying Identity...</Text>
-        </View>
-
-        <View style={styles.progressBarBackground}>
+      {isRecording && (
+        <View style={styles.progressBarBg}>
           <Animated.View
             style={[
               styles.progressBarFill,
               {
                 width: progressAnim.interpolate({
-                  inputRange: [0, 100],
+                  inputRange: [0, 1],
                   outputRange: ["0%", "100%"],
                 }),
               },
             ]}
           />
         </View>
-        <Pressable onPress={() => router.back()}>
-          <Text style={styles.cancelText}>CANCEL SCAN</Text>
-        </Pressable>
+      )}
+
+      <View style={styles.overlay}>
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.helperText}>ENCRYPTING & VERIFYING...</Text>
+          </View>
+        ) : (
+          <Pressable
+            disabled={isRecording}
+            onPress={startLivenessScan}
+            style={({ pressed }) => [
+              styles.captureContainer,
+              { opacity: pressed || isRecording ? 0.7 : 1 },
+            ]}
+          >
+            <View style={styles.captureBtn}>
+              <View
+                style={[
+                  styles.captureBtnInner,
+                  isRecording && styles.captureBtnActive,
+                ]}
+              />
+            </View>
+            <Text style={styles.helperText}>
+              {isRecording ? "RECORDING..." : "START LIVENESS SCAN"}
+            </Text>
+          </Pressable>
+        )}
       </View>
+      <CustomModal
+        visible={modalVisible}
+        onClose={() => handleClose()}
+        title="Identity Verification Failed"
+        icon="error"
+        iconColor={colors.danger}
+        description="Sorry we cannot proceed to replace your line. Please visit safaricom customer care desk near you to be assisted. Thank you"
+      />
+
+      <CustomModal
+        visible={erroModalVisible}
+        onClose={() => setErrorModalVisible(false)}
+        title="Face Recognition"
+        // icon="error"
+        iconColor={colors.danger}
+        description="Face recognition failed! Please try again."
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    justifyContent: "space-between",
-    zIndex: 10,
-  },
-  headerTitle: { color: "white", fontSize: 18, fontWeight: "700" },
-  title: {
-    color: "white",
-    fontSize: 22,
-    fontWeight: "700",
-    textAlign: "center",
-    marginTop: 10,
-  },
-  cameraContainer: {
+  container: { flex: 1, backgroundColor: "black" },
+  center: {
     flex: 1,
-    alignItems: "center",
     justifyContent: "center",
-    marginBottom: 40,
+    alignItems: "center",
+    padding: 30,
+    backgroundColor: "#f9f9f9",
   },
-  viewfinder: {
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    borderWidth: 4,
-    borderColor: colors.primary,
-    overflow: "hidden",
-    position: "relative",
-    backgroundColor: "#111",
-  },
-  innerFrame: {
+
+  viewfinderContainer: {
     ...StyleSheet.absoluteFillObject,
     justifyContent: "center",
     alignItems: "center",
   },
-  floatingCard: {
-    marginTop: 20,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    padding: 12,
+  ovalBoundary: {
+    width: 260,
+    height: 360,
+    borderRadius: 130,
+    borderWidth: 3,
+    borderColor: colors.primary,
+    borderStyle: "dashed",
+    backgroundColor: "rgba(0,0,0,0.2)",
+  },
+
+  recordingStatus: {
+    position: "absolute",
+    top: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: "rgba(0,0,0,0.7)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 20,
-    flexDirection: "row",
-    gap: 16,
   },
-  statusItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  statusLabel: { fontSize: 12, fontWeight: "600" },
-  bottomSheet: {
-    backgroundColor: "white",
-    padding: 24,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+  redDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.danger,
+    marginRight: 8,
   },
-  verifyingRow: {
-    flexDirection: "row",
+  recordingText: {
+    color: "white",
+    fontWeight: "800",
+    fontSize: 11,
+    letterSpacing: 1,
+  },
+
+  instructionBox: {
+    position: "absolute",
+    top: 140,
+    width: "100%",
+    alignItems: "center",
+  },
+  instructionText: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "800",
+    textAlign: "center",
+    textShadowColor: "black",
+    textShadowRadius: 6,
+  },
+
+  progressBarBg: {
+    position: "absolute",
+    bottom: 180,
+    width: "60%",
+    height: 4,
+    backgroundColor: "rgba(255,255,255,0.3)",
+    alignSelf: "center",
+    borderRadius: 2,
+  },
+  progressBarFill: { height: "100%", backgroundColor: colors.primary },
+
+  overlay: {
+    position: "absolute",
+    bottom: 50,
+    left: 0,
+    right: 0,
     alignItems: "center",
     justifyContent: "center",
   },
-  verifyingText: { fontSize: 18, fontWeight: "700", color: colors.textPrimary },
-  progressBarBackground: {
-    height: 6,
-    backgroundColor: "#eee",
-    borderRadius: 3,
-    overflow: "hidden",
-    marginVertical: 15,
+  loadingContainer: {
+    alignItems: "center",
+    justifyContent: "center",
   },
-  progressBarFill: { height: "100%", backgroundColor: colors.primary },
-  cancelText: {
+  captureContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+  },
+  captureBtn: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    borderWidth: 4,
+    borderColor: "white",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 8,
+  },
+  captureBtnInner: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "white",
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+  captureBtnActive: {
+    backgroundColor: colors.danger,
+    borderRadius: 8,
+    width: 40,
+    height: 40,
+  },
+  helperText: {
+    color: "white",
+    fontSize: 12,
+    fontWeight: "900",
+    marginTop: 12,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+    textShadowColor: "rgba(0, 0, 0, 0.75)",
+    textShadowOffset: { width: -1, height: 1 },
+    textShadowRadius: 10,
+  },
+
+  permissionIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: "rgba(48, 181, 74, 0.1)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  permissionTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#333",
+    marginBottom: 10,
+  },
+  permissionText: {
+    fontSize: 15,
+    color: "#666",
     textAlign: "center",
-    color: "#999",
-    fontWeight: "700",
-    marginTop: 5,
+    lineHeight: 22,
+    marginBottom: 30,
   },
+  grantButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: 16,
+    paddingHorizontal: 40,
+    borderRadius: 14,
+  },
+  grantButtonText: { color: "white", fontWeight: "bold", fontSize: 16 },
 });

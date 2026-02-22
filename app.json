@@ -20,7 +20,11 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.swap"
+      "package": "com.anonymous.swap",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -40,8 +44,13 @@
           }
         }
       ],
-      ["expo-camera", { "cameraPermission": "Allow access to camera" }],
-      "expo-face-detector"
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow access to camera"
+        }
+      ],
+      "expo-face-detection"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -50,7 +59,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "125d45c4-83d1-4e8e-adc7-d69170fbc0d7"
+        "projectId": "8be10bc1-9fd5-4689-b2b0-79777b534f47"
       }
     }
   }

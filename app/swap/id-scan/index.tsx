@@ -1,18 +1,22 @@
 import StepIndicator from "@/components/StepIndicator";
 import SwapHeader from "@/components/SwapHeader";
+import InstructionItem from "@/components/InstructionItem";
 import { colors } from "@/theme/colors";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { ComponentProps, useState } from "react";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-
-interface TipProps {
-  icon: ComponentProps<typeof MaterialIcons>["name"];
-  label: string;
-}
 
 export default function IdScanPage() {
   const router = useRouter();
+  const { sessionId } = useLocalSearchParams();
+
+  const handleSecurity = () => {
+    router.push({
+      pathname: "/swap/security-questions",
+      params: { sessionId: JSON.stringify(sessionId) },
+    });
+  };
 
   return (
     <View style={styles.mainWrapper}>
@@ -30,14 +34,14 @@ export default function IdScanPage() {
         <View style={styles.scanBox}>
           <MaterialIcons name="badge" size={48} color={colors.primary} />
           <Text style={styles.scanText}>
-            Align the front of your Kenyan ID within the frame
+            Align your Kenyan ID within the frame
           </Text>
         </View>
 
         <View style={styles.tipsContainer}>
-          <Tip icon="light-mode" label="Good lighting" />
-          <Tip icon="crop-square" label="Place ID flat" />
-          <Tip icon="brightness-low" label="Avoid glare" />
+          <InstructionItem icon="light-mode" text="Good lighting" />
+          <InstructionItem icon="crop-square" text="Place ID flat" />
+          <InstructionItem icon="brightness-low" text="Avoid glare" />
         </View>
       </ScrollView>
 
@@ -69,7 +73,11 @@ export default function IdScanPage() {
             styles.linkButton,
           ]}
         >
-          <Pressable onPress={() => {}}>
+          <Pressable
+            onPress={() => {
+              handleSecurity();
+            }}
+          >
             <Text style={styles.linkText}>I don't have my ID</Text>
           </Pressable>
         </Pressable>
@@ -77,13 +85,6 @@ export default function IdScanPage() {
     </View>
   );
 }
-
-const Tip: React.FC<TipProps> = ({ icon, label }) => (
-  <View style={styles.tipCard}>
-    <MaterialIcons name={icon as any} size={22} color={colors.primary} />
-    <Text style={styles.tipLabel}>{label}</Text>
-  </View>
-);
 
 const styles = StyleSheet.create({
   mainWrapper: {
@@ -124,27 +125,10 @@ const styles = StyleSheet.create({
   tipsContainer: {
     gap: 12,
   },
-  tipCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: colors.cardLight,
-    padding: 16,
-    borderRadius: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  tipLabel: {
-    fontWeight: "600",
-    color: colors.textPrimary,
-    fontSize: 15,
-  },
+
   footer: {
-    paddingBottom: 40,
-    paddingTop: 20,
+    // paddingBottom: 40,
+    // paddingTop: 20,
     alignItems: "center",
     backgroundColor: colors.backgroundLight,
   },

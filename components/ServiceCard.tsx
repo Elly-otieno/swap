@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   },
 
   newText: {
-    color: colors.backgroundLight, // ✅ CHANGED
+    color: colors.backgroundLight,
     fontSize: 10,
     fontWeight: "bold",
   },
@@ -113,11 +113,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: "bold",
-    color: colors.textPrimary, // ✅ CHANGED
+    color: colors.textPrimary, 
   },
 
   description: {
     fontSize: 12,
-    color: colors.textSecondary, // ✅ CHANGED
+    color: colors.textSecondary, 
   },
 });
