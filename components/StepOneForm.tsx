@@ -9,12 +9,15 @@ import StepHeader from "./StepHeader";
 import StepIndicator from "./StepIndicator";
 import { colors } from "@/theme/colors";
 import { sendPhoneNumber } from "@/api/userService";
+import { useSession } from "@/context/SessionContext";
 
 export default function StepOneForm() {
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [erroModalVisible, setErrorModalVisible] = useState(false);
+
+  const { sessionId, setSessionId } = useSession();
 
   const router = useRouter();
 
@@ -41,9 +44,10 @@ export default function StepOneForm() {
           setErrorModalVisible(true);
         }
       } else {
+        setSessionId(result.session_id)
         router.push({
           pathname: "/swap/personal-details",
-          params: { sessionId: JSON.stringify(result.session_id)}
+          // params: { sessionId: JSON.stringify(result.session_id)}
         });
       }
     } catch (error) {

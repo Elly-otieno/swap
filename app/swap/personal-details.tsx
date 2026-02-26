@@ -7,7 +7,8 @@ import SwapHeader from "@/components/SwapHeader";
 import { colors } from "@/theme/colors";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
+import { useSession } from "@/context/SessionContext";
 import {
   Pressable,
   ScrollView,
@@ -30,7 +31,7 @@ export default function PersonalDetailsForm() {
   });
   const [modalVisible, setModalVisible] = useState(false);
 
-  const { sessionId } = useLocalSearchParams();
+  const { sessionId } = useSession();
 
   const router = useRouter();
   const isFormInvalid = !fullName.trim() || !idNumber.trim() || !yob.trim();
@@ -83,10 +84,14 @@ export default function PersonalDetailsForm() {
           yob,
         );
 
-        if (result.passed) {
+        console.log('[Result ]......', result);
+        
+        if (result.passed && result.didit_session?.url) {
+          console.log('RESULT & SESSION_ID', result, 'sesssion', sessionId);
+          
           router.push({
             pathname: "/swap/face-scan",
-            params: { sessionId: JSON.stringify(result.session_id) },
+            params: { diditUrl: result.didit_session.url, },
           });
         } else {
           setModalVisible(true);

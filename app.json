@@ -61,6 +61,9 @@
       "eas": {
         "projectId": "8be10bc1-9fd5-4689-b2b0-79777b534f47"
       }
+    },
+    "updates": {
+      "enabled": false
     }
   }
 }

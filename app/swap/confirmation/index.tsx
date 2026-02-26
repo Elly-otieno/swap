@@ -3,7 +3,7 @@ import StepIndicator from "@/components/StepIndicator";
 import SwapHeader from "@/components/SwapHeader";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors } from "../../../theme/colors";
@@ -17,6 +17,9 @@ interface RowProps {
 
 export default function SimSwapSuccess() {
   const router = useRouter();
+  const { simNumber } = useLocalSearchParams<{ simNumber: string }>();
+
+  const safeSimNumber = typeof simNumber === 'string' ? simNumber : "";
 
   return (
     <View style={styles.mainWrapper}>
@@ -45,7 +48,7 @@ export default function SimSwapSuccess() {
 
         <View style={styles.summaryCard}>
           <Row label="Previous SIM" value="89254 XXXXX XXXXX 12345" strike />
-          <Row label="New SIM" value="89254 XXXXX XXXXX 78912" highlight />
+          <Row label="New SIM" value={safeSimNumber} highlight />
           <Text style={styles.completedText}>Completed at 10:45 AM, Today</Text>
         </View>
 

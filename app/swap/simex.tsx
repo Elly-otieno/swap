@@ -7,6 +7,9 @@ import {
   Pressable,
   ScrollView,
   Platform,
+  KeyboardAvoidingView,
+  TouchableWithoutFeedback,
+  Keyboard,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -16,79 +19,140 @@ import Button from "@/components/Button";
 import BiometricFrame from "@/components/BiometricFrame";
 import { colors } from "@/theme/colors";
 import formatSimNumber from "@/utils/formatPhone";
+import CustomModal from "@/components/CustomModal";
+  import { swapComplete } from "@/api/userService";
+import { useSession } from "@/context/SessionContext";
+
 
 const EnterSimDetailsPage: React.FC = () => {
   const router = useRouter();
   const [simNumber, setSimNumber] = useState("");
+  const [helpVisible, setHelpVisible] = useState(false);
+  const [errorVisible, setErrorVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const { sessionId } = useSession();
+
+  const handleActivation = async () => {
+  if (!sessionId) {
+    throw new Error("No sessionId provided");
+  }
+
+  setLoading(true);
+
+  try {
+    const result = await swapComplete(sessionId);
+
+    if (result?.success) {
+      router.push({
+        pathname: "/swap/confirmation",
+        params: { simNumber: simNumber },
+      });
+    } else {
+      console.error("Swap completion failed:", result);
+      router.push({
+        pathname: "/swap/confirmation/fail",
+      });
+    }
+  } catch (error) {
+    console.error("Error completing swap:", error);
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
-    <View style={styles.mainWrapper}>
-      <SwapHeader title="SIM Swap" showBack={false} showHelp={false} />
+    <KeyboardAvoidingView
+      style={styles.mainWrapper}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+    >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <View style={{ flex: 1 }}>
+          <SwapHeader title="SIM Swap" showBack={false} showHelp={false} />
 
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <StepIndicator total={6} current={5} />
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <StepIndicator total={6} current={5} />
 
-        <BiometricFrame item="sim-card" />
+            <BiometricFrame item="sim-card" />
 
-        <Text style={styles.title}>Enter New SIM Details</Text>
-        <Text style={styles.subtitle}>
-          Find the 20-digit number on your new SIM card
-        </Text>
-
-        <View style={styles.inputSection}>
-          <TextInput
-            value={simNumber}
-            onChangeText={(text) => setSimNumber(formatSimNumber(text))}
-            placeholder="89254 XXXXX XXXXX XXXXX"
-            style={styles.input}
-            keyboardType="numeric"
-            maxLength={24} // 20 digits + 4 spaces
-          />
-
-          <View style={styles.warningRow}>
-            <MaterialIcons name="warning" size={18} color="#f57c00" />
-            <Text style={styles.warningText}>
-              Double-check this number — incorrect entry may activate the wrong
-              SIM.
+            <Text style={styles.title}>Enter New SIM Details</Text>
+            <Text style={styles.subtitle}>
+              Find the 20-digit number on your new SIM card
             </Text>
+
+            <View style={styles.inputSection}>
+              <TextInput
+                value={simNumber}
+                onChangeText={(text) => setSimNumber(formatSimNumber(text))}
+                placeholder="89254 XXXXX XXXXX XXXXX"
+                style={styles.input}
+                keyboardType="numeric"
+                maxLength={24}
+                editable={!loading}
+              />
+
+              <View style={styles.warningRow}>
+                <MaterialIcons name="warning" size={18} color="#f57c00" />
+                <Text style={styles.warningText}>
+                  Double-check this number — incorrect entry may activate the
+                  wrong SIM.
+                </Text>
+              </View>
+
+              <Pressable
+                style={styles.helpButton}
+                onPress={() => setHelpVisible(true)}
+              >
+                <MaterialIcons
+                  name="help-outline"
+                  size={20}
+                  color={colors.primary}
+                />
+                <Text style={styles.helpText}>Where do I find this?</Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+
+          <View style={styles.footer}>
+            <View style={styles.dangerRow}>
+              <MaterialIcons name="info-outline" size={16} color="#d32f2f" />
+              <Text style={styles.dangerText}>
+                This will deactivate your old SIM immediately
+              </Text>
+            </View>
+
+            <Button
+              loading={loading}
+              disabled={simNumber.replace(/\s/g, "").length < 19 || loading}
+              onPress={handleActivation}
+            >
+              Activate New SIM
+            </Button>
           </View>
 
-          <Pressable
-            style={styles.helpButton}
-            onPress={() => console.log('Help pressed')
-            }
-          >
-            <MaterialIcons
-              name="help-outline"
-              size={20}
-              color={colors.primary}
-            />
-            <Text style={styles.helpText}>Where do I find this?</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
+          <CustomModal
+            visible={helpVisible}
+            onClose={() => setHelpVisible(false)}
+            title="Find SIM Number"
+            description="The 20-digit number printed on the back of your new SIM card, starting with 89254..."
+          />
 
-      {/* Fixed Footer */}
-      <View style={styles.footer}>
-        <View style={styles.dangerRow}>
-          <MaterialIcons name="info-outline" size={16} color="#d32f2f" />
-          <Text style={styles.dangerText}>
-            This will deactivate your old SIM immediately
-          </Text>
+          <CustomModal
+            visible={errorVisible}
+            onClose={() => setErrorVisible(false)}
+            title="Activation Failed"
+            icon="error"
+            iconColor={colors.danger}
+            description="The SIM number entered is invalid or already in use. Please check and try again."
+          />
         </View>
-
-        <Button
-          disabled={simNumber.replace(/\s/g, "").length < 19}
-          onPress={() => router.push("/swap/confirmation")}
-        >
-          Activate New SIM
-        </Button>
-      </View>
-    </View>
+      </TouchableWithoutFeedback>
+    </KeyboardAvoidingView>
   );
 };
 

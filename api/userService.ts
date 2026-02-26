@@ -1,5 +1,6 @@
 import apiClient from "./client";
 import axios, { AxiosError } from "axios";
+import { errorValidator } from "./errorValidator";
 
 export const sendPhoneNumber = async (phoneNumber: string) => {
   try {
@@ -8,13 +9,7 @@ export const sendPhoneNumber = async (phoneNumber: string) => {
     });
     return response.data;
   } catch (error) {
-    if (axios.isAxiosError(error)) {
-      const serverMessage = error.response?.data || "Backend Error";
-      console.error("Server Error Data:", serverMessage);
-      throw serverMessage;
-    } else {
-      console.error("Error", "An unexpected error occurred");
-    }
+    errorValidator(error);
   }
 };
 
@@ -33,14 +28,7 @@ export const sendPrimaryDetails = async (
     });
     return response.data;
   } catch (error) {
-    if (axios.isAxiosError(error)) {
-      const serverMessage = error.response?.data || "Backend Error";
-      console.error("Server Error Data:", serverMessage);
-      throw serverMessage;
-    } else {
-      console.error("Error", "An unexpected error occurred");
-      throw "An unexpected error occurred";
-    }
+    errorValidator(error);
   }
 };
 
@@ -53,13 +41,46 @@ export const sendFaceScan = async (formData: FormData) => {
     });
     return response.data;
   } catch (error) {
-    if (axios.isAxiosError(error)) {
-      const serverMessage = error.response?.data || "Backend Error";
-      console.error("Server Error Data:", serverMessage);
-      throw serverMessage;
-    } else {
-      console.error("Error", "An unexpected error occurred");
-      throw "An unexpected error occurred";
-    }
+    errorValidator(error);
+  }
+};
+
+
+export const sendIdScan = async (formData: FormData) => {
+  try {
+    const response = await apiClient.post("/swap/id/", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return response.data;
+  } catch (error) {
+    errorValidator(error);
+  }
+};
+
+
+export const getSessionStatus = async (sessionId: string | null) => {
+  if (!sessionId) throw new Error("No sessionId provided");
+
+  try {
+    const response = await apiClient.get(`/swap/session/${sessionId}/`);
+    return response.data;
+  } catch (error) {
+    errorValidator(error);
+  }
+};
+
+
+export const swapComplete = async (sessionId: string | null) => {
+  if (!sessionId) throw new Error("No sessionId provided");
+
+  try {
+    const response = await apiClient.post("/swap/complete/", {
+      session_id: sessionId,
+    });
+    return response.data;
+  } catch (error) {
+    errorValidator(error);
   }
 };

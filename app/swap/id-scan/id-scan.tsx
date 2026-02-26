@@ -271,77 +271,112 @@
 import React, { useState, useRef } from 'react';
 import { View, StyleSheet, Text, Pressable, Dimensions, ActivityIndicator } from 'react-native';
 import { CameraView } from 'expo-camera';
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { sendIdScan } from '@/api/userService';
+import CustomModal from "@/components/CustomModal";
+import { colors } from "@/theme/colors";
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
-interface IDScannerProps {
-  sessionId: string | string[];
-  onComplete: (result: any) => void; 
-}
 
-export default function IDScanner({ sessionId, onComplete }: IDScannerProps) {
+export default function IDScanner() {
   const [step, setStep] = useState<'front' | 'back'>('front');
   const [loading, setLoading] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [erroModalVisible, setErrorModalVisible] = useState(false);
   const [capturedImages, setCapturedImages] = useState({ front: '', back: '' });
- const cameraRef = useRef<CameraView>(null);
+  
+  const cameraRef = useRef<CameraView>(null);
+  const router = useRouter();
+  
+  const { sessionId } = useLocalSearchParams();
+  const safeSessionId = (Array.isArray(sessionId) ? sessionId[0] : sessionId) || "4";
 
   const handleCapture = async () => {
-    // Check if cameraRef.current exists before calling methods
     if (cameraRef.current) {
-      const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.8,
-      });
+      try {
+        const photo = await cameraRef.current.takePictureAsync({
+          quality: 0.8,
+        });
 
-      if (!photo) return;
+        if (!photo) return;
 
-      if (step === 'front') {
-        setCapturedImages(prev => ({ ...prev, front: photo.uri }));
-        setStep('back');
-      } else {
-        // Since setCapturedImages is async, we pass the current photo.uri directly
-        processUpload(capturedImages.front, photo.uri);
+        if (step === 'front') {
+          setCapturedImages(prev => ({ ...prev, front: photo.uri }));
+          setStep('back');
+        } else {
+          // Pass the front from state and the current back URI directly
+          processUpload(capturedImages.front, photo.uri);
+        }
+      } catch (e) {
+        setErrorModalVisible(true);
       }
     }
   };
 
- const processUpload = async (frontUri: string, backUri: string) => {
+  const processUpload = async (frontUri: string, backUri: string) => {
+    if (!frontUri || !backUri) {
+        setErrorModalVisible(true);
+        return;
+    }
+
     setLoading(true);
     const formData = new FormData();
     
-    // Ensure sessionId is a string
-    const safeSessionId = Array.isArray(sessionId) ? sessionId[0] : sessionId;
-    
     formData.append('session_id', safeSessionId);
-    formData.append('id_front', { 
-        uri: frontUri, 
-        name: 'front.jpg', 
-        type: 'image/jpeg' 
+    formData.append('id_front', {
+      uri: frontUri,
+      name: 'front.jpg',
+      type: 'image/jpeg'
     } as any);
-    formData.append('id_back', { 
-        uri: backUri, 
-        name: 'back.jpg', 
-        type: 'image/jpeg' 
+    formData.append('id_back', {
+      uri: backUri,
+      name: 'back.jpg',
+      type: 'image/jpeg'
     } as any);
+
     try {
-      const response = await fetch('YOUR_API_URL/swap/id-verify/', {
-        method: 'POST',
-        body: formData,
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const result = await response.json();
-      onComplete(result);
-    } catch (error) {
-      alert("Upload failed. Please try again.");
+      const data = await sendIdScan(formData);
+      console.log('[data]...', data);
+
+      if (data.redirect === "retail" || data.locked) {
+        setModalVisible(true); 
+        return;
+      }
+
+      if (data.passed) {
+        router.push({
+          pathname: '/swap/simex',
+          params: {sessionId: JSON.stringify(data.session_id)}
+        })
+      } else {
+        setErrorModalVisible(true);
+        setStep('front');
+        setCapturedImages({ front: '', back: '' });
+      }
+      
+    } catch (error: any) {
+      if (error.response?.data?.redirect === "retail") {
+        setModalVisible(true);
+      } else {
+        setErrorModalVisible(true);
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleClose = () => {
+    setModalVisible(false);
+    setTimeout(() => {
+      router.replace("/");
+    }, 100);
   };
 
   return (
     <View style={styles.container}>
       <CameraView style={StyleSheet.absoluteFill} ref={cameraRef} facing="back">
         
-        {/* The Frame Overlay */}
         <View style={styles.maskContainer}>
           <View style={styles.maskOutter} />
           <View style={styles.maskRow}>
@@ -354,18 +389,20 @@ export default function IDScanner({ sessionId, onComplete }: IDScannerProps) {
 
         <View style={styles.content}>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{step === 'front' ? "STEP 1/2" : "STEP 2/2"}</Text>
+            <Text style={styles.badgeText}>
+                {step === 'front' ? "STEP 1/2" : "STEP 2/2"}
+            </Text>
           </View>
           
           <Text style={styles.title}>
             Scan {step === 'front' ? "Front of ID" : "Back of ID"}
           </Text>
           <Text style={styles.subtitle}>
-            Position the {step} of your ID card within the white frame
+            Position the {step} of your ID card within the frame
           </Text>
 
           {loading ? (
-            <ActivityIndicator size="large" color="#fff" />
+            <ActivityIndicator size="large" color={colors.white} />
           ) : (
             <Pressable style={styles.captureBtn} onPress={handleCapture}>
               <View style={styles.captureBtnInner} />
@@ -373,6 +410,24 @@ export default function IDScanner({ sessionId, onComplete }: IDScannerProps) {
           )}
         </View>
       </CameraView>
+
+      <CustomModal
+        visible={modalVisible}
+        onClose={handleClose}
+        title="Identity Verification Failed"
+        icon="error"
+        iconColor={colors.danger}
+        description="Sorry we cannot proceed to replace your line. Please visit customer care desk near you to be assisted. Thank you"
+      />
+
+      <CustomModal
+        visible={erroModalVisible}
+        onClose={() => setErrorModalVisible(false)}
+        title="ID Scan Failed"
+        icon="error"
+        iconColor={colors.danger}
+        description="ID scan failed! Please ensure you have good lighting and try again."
+      />
     </View>
   );
 }
@@ -386,7 +441,7 @@ const styles = StyleSheet.create({
     width: width * 0.85,
     height: 230,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: colors.white,
     borderRadius: 16,
     backgroundColor: 'transparent',
   },
@@ -404,15 +459,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginBottom: 10,
   },
-  badgeText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  title: { color: '#fff', fontSize: 22, fontWeight: 'bold', marginBottom: 8 },
+  badgeText: { color: colors.white, fontSize: 12, fontWeight: 'bold' },
+  title: { color: colors.white, fontSize: 22, fontWeight: 'bold', marginBottom: 8 },
   subtitle: { color: '#ccc', textAlign: 'center', marginBottom: 30 },
   captureBtn: {
     width: 76,
     height: 76,
     borderRadius: 38,
     borderWidth: 4,
-    borderColor: '#fff',
+    borderColor: colors.white,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -420,7 +475,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#fff',
+    backgroundColor: colors.white,
   },
 });
 

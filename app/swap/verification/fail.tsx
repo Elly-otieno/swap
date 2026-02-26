@@ -49,9 +49,9 @@ const VerificationFailPage: React.FC = () => {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button onPress={() => router.push("/swap/verification")}>
+        {/* <Button onPress={() => router.push("/swap/verification")}>
           Try Again
-        </Button>
+        </Button> */}
         <Button variant="outline" onPress={() => router.push("/")}>
           Exit
         </Button>

@@ -6,15 +6,16 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSession } from "@/context/SessionContext";
 
 export default function IdScanPage() {
   const router = useRouter();
-  const { sessionId } = useLocalSearchParams();
+  const { sessionId } = useSession();
 
   const handleSecurity = () => {
     router.push({
       pathname: "/swap/security-questions",
-      params: { sessionId: JSON.stringify(sessionId) },
+      // params: { sessionId: JSON.stringify(sessionId) }, 
     });
   };
 
