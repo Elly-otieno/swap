@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow Swap Secure to access your camera for identity verification and face scanning."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +26,8 @@
       "package": "com.anonymous.swap",
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "web": {
@@ -47,7 +51,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow access to camera"
+          "cameraPermission": "Allow Swap Secure to access your camera for identity verification.",
+          "microphonePermission": "Allow Swap Secure to access your microphone."
         }
       ],
       "expo-face-detection"

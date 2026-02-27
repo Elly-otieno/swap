@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from "react-native";
 import { formatKenyanPhone, isValidKenyanPhone } from "../utils/formatPhone";
 import Button from "./Button";
 import CustomModal from "./CustomModal";
@@ -65,32 +65,39 @@ export default function StepOneForm() {
   };
 
   return (
-    <View style={styles.container}>
-      <StepIndicator total={6} current={1} />
+    <KeyboardAvoidingView 
+      style={styles.container} 
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0} 
+    >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <View style={{ flex: 1 }}>
+          <StepIndicator total={6} current={1} />
 
-      <StepHeader
-        step={1}
-        total={6}
-        title="Which number do you want to swap?"
-      />
+          <StepHeader
+            step={1}
+            total={6}
+            title="Which number do you want to swap?"
+          />
 
-      <PhoneInput value={phone} onChangeText={handleChange} />
+          <PhoneInput value={phone} onChangeText={handleChange} />
 
-      <View style={{ marginTop: "auto", paddingVertical: 24 }}>
-        <Button
-          loading={loading}
-          disabled={!isValidKenyanPhone(phone)}
-          onPress={handleVerify}
-        >
-          Verify Number
-        </Button>
-      </View>
+          <View style={styles.buttonWrapper}>
+            <Button
+              loading={loading}
+              disabled={!isValidKenyanPhone(phone)}
+              onPress={handleVerify}
+            >
+              Verify Number
+            </Button>
+          </View>
+        </View>
+      </TouchableWithoutFeedback>
 
       <CustomModal
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
         title="Invalid phone number"
-        // icon="error"
         iconColor={colors.danger}
         description="Please enter a valid safaricom phone number"
       />
@@ -101,9 +108,9 @@ export default function StepOneForm() {
         title=""
         icon="error"
         iconColor={colors.danger}
-        description="Sorry we cannot proceed to replace your line. Please visit safaricom customer care desk near you to be assisted. Thank you"
+        description="Sorry we cannot proceed to replace your line..."
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -112,4 +119,8 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 24,
   },
+  buttonWrapper: {
+    marginTop: "auto", 
+    paddingVertical: 24,
+  }
 });

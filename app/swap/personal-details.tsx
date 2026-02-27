@@ -167,7 +167,7 @@ export default function PersonalDetailsForm() {
           />
         </View>
 
-        <View style={styles.backupContainer}>
+        {/* <View style={styles.backupContainer}>
           <Text style={styles.label}>Backup Phone Number (Optional)</Text>
           <TextInput
             placeholder="0712345678"
@@ -176,7 +176,7 @@ export default function PersonalDetailsForm() {
             keyboardType="phone-pad"
             style={styles.input}
           />
-        </View>
+        </View> */}
 
         <View style={styles.infoBox}>
           <MaterialIcons name="info" size={20} color="#1565C0" />

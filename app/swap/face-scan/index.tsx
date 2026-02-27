@@ -146,20 +146,24 @@
 
 import { WebView } from "react-native-webview";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { StatusBar } from "react-native";
+import { StatusBar, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "@/theme/colors";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react"; 
 import { useSession } from "@/context/SessionContext";
+import { useCameraPermissions } from 'expo-camera';
 
 export default function FaceScan() {
-  const { diditUrl } = useLocalSearchParams<{
-    diditUrl: string;
-  }>();
-
-  const { sessionId } = useSession()
-
+  const { diditUrl } = useLocalSearchParams<{ diditUrl: string }>();
+  const { sessionId } = useSession();
   const router = useRouter();
+  const [permission, requestPermission] = useCameraPermissions();
+
+  useEffect(() => {
+    if (!permission || permission.status !== 'granted') {
+      requestPermission();
+    }
+  }, [permission]);
 
   const handleNavigation = useCallback((request: any) => {
     const { url } = request;
@@ -206,7 +210,7 @@ export default function FaceScan() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.primary }}>
       <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
-
+      <View style={{ flex: 1, paddingTop: 20 }}>
       <WebView
         source={{ uri: diditUrl }}
         javaScriptEnabled
@@ -222,6 +226,7 @@ export default function FaceScan() {
           request.grant(request.resources);
         }}
       />
+      </View>
     </SafeAreaView>
   );
 }
