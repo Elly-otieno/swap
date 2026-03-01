@@ -1,6 +1,6 @@
 # Swap Secure: Mobile Identity App (React Native)
 
-The frontend application for the Swap Secure system. Built with **Expo**, it provides a 6-step guided workflow for users to replace their SIM cards securely using biometric verification.
+The frontend application for the Swap Secure system. Built with **Expo**, it provides a step guided workflow for users to replace their SIM cards securely using biometric verification.
 
 
 
@@ -34,8 +34,10 @@ npx expo start --tunnel
 
 ### 5. Building the APK
 To generate a standalone Android build:
-- **npx eas build:configure**
-- **npx eas build --platform android --profile preview**
+```bash
+npx eas build:configure
+npx eas build --platform android --profile preview
+```
 
 ## Known Issues
 WebView Camera: If using a simulator, the face scan may fail. Testing on a physical device is required for hardware access.
