@@ -1,20 +1,36 @@
-import axios, { AxiosError } from "axios";
+import axios from "axios";
+
+export interface AppError {
+  message: string;
+  status?: number;
+  code?: string;
+}
 
 export const errorValidator = (error: unknown): never => {
   if (axios.isAxiosError(error)) {
     if (error.response) {
-      console.error("Status:", error.response.status);
-      console.error("Headers:", error.response.headers);
-      console.error("Data:", error.response.data);
-      throw error.response.data || "Backend Error";
-    } else {
-      console.error("No response received");
-      console.error("Message:", error.message);
-      console.error("Code:", error.code);
-      throw error.message || "Network Error";
+      const status = error.response.status;
+      const data = error.response.data;
+
+      const message =
+        data?.error ||
+        data?.message ||
+        data?.reason ||
+        "Something went wrong. Please try again.";
+
+      throw {
+        message,
+        status,
+        code: data?.code,
+      } as AppError;
     }
-  } else {
-    console.error("Unexpected Error:", error);
-    throw "Unexpected Error";
+
+    throw {
+      message: "Network error. Please check your connection.",
+    } as AppError;
   }
+
+  throw {
+    message: "Unexpected error occurred.",
+  } as AppError;
 };
